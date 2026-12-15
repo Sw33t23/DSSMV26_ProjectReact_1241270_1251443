@@ -4,9 +4,9 @@
 
 // Pontos por saco reciclado, por cor do ecoponto.
 export const POINTS_PER_SACK = Object.freeze({
-  yellow: 10, // Plástico/Metal
+  yellow: 15, // Plástico/Metal
   green: 10, // Vidro
-  blue: 10, // Papel/Cartão
+  blue: 5, // Papel/Cartão
 });
 
 // Medalhas/níveis: um nível a cada 50 pontos.

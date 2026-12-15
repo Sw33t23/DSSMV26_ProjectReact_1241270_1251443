@@ -5,7 +5,8 @@ em React Native (Expo) para a unidade curricular de DSSMV (Desenvolvimento
 de Software e Sistemas Móveis), LETI/ISEP.
 
 O utilizador regista-se, encontra ecopontos perto da sua localização GPS,
-regista os sacos reciclados por cor (amarelo, verde e azul), ganha pontos
+regista os sacos reciclados por cor (amarelo/plástico 15 pts, verde/vidro
+10 pts, azul/papel 5 pts por saco), ganha pontos
 e medalhas, consulta o histórico de registos (com edição e remoção) e vê
 o ranking global de utilizadores.
 

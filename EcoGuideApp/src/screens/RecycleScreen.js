@@ -71,7 +71,7 @@ export function RecycleScreen({ selectedEcoponto, records, loading }) {
       </View>
 
       <View style={styles.sackRow}>
-        <Text style={styles.sackLabel}>🟡 Sacas Amarelas (Plástico/Metal)</Text>
+        <Text style={styles.sackLabel}>🟡 Sacas Amarelas (Plástico/Metal) — 15 pts/saco</Text>
         <TextInput
           style={styles.sackInput}
           keyboardType="number-pad"
@@ -82,7 +82,7 @@ export function RecycleScreen({ selectedEcoponto, records, loading }) {
       </View>
 
       <View style={styles.sackRow}>
-        <Text style={styles.sackLabel}>🟢 Sacas Verdes (Vidro)</Text>
+        <Text style={styles.sackLabel}>🟢 Sacas Verdes (Vidro) — 10 pts/saco</Text>
         <TextInput
           style={styles.sackInput}
           keyboardType="number-pad"
@@ -93,7 +93,7 @@ export function RecycleScreen({ selectedEcoponto, records, loading }) {
       </View>
 
       <View style={styles.sackRow}>
-        <Text style={styles.sackLabel}>🔵 Sacas Azuis (Papel/Cartão)</Text>
+        <Text style={styles.sackLabel}>🔵 Sacas Azuis (Papel/Cartão) — 5 pts/saco</Text>
         <TextInput
           style={styles.sackInput}
           keyboardType="number-pad"

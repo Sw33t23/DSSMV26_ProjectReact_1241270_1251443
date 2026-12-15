@@ -1,159 +1,124 @@
 import { Dispatcher } from './Dispatcher';
 import { ActionTypes } from './ActionTypes';
 
-class EcoStoreClass {
-  constructor() {
-    this._listeners = new Set();
-    this._state = {
-      currentUser: null,
-      leaderboard: [],
-      ecopontos: [],
-      selectedEcoponto: null,
-      records: [],
-      loading: false,
-      error: null,
-    };
+// EcoStore: guarda o estado global da aplicação e é a única a alterá-lo,
+// sempre em resposta a ações recebidas do Dispatcher.
+//
+// O reducer é uma função pura (estado + ação -> novo estado), o que torna
+// cada transição fácil de ler e de testar isoladamente. A store em si é
+// criada por uma factory funcional, sem classes.
 
-    this._dispatchToken = Dispatcher.register(this._handleAction.bind(this));
+export const initialState = {
+  currentUser: null,
+  leaderboard: [],
+  ecopontos: [],
+  selectedEcoponto: null,
+  records: [],
+  loading: false,
+  error: null,
+};
+
+export function ecoReducer(state, action) {
+  switch (action.type) {
+    case ActionTypes.APP_LOADING:
+      return { ...state, loading: true, error: null };
+
+    case ActionTypes.APP_ERROR:
+      return { ...state, loading: false, error: action.payload };
+
+    case ActionTypes.CLEAR_ERROR:
+      return { ...state, error: null };
+
+    case ActionTypes.AUTH_SUCCESS:
+      return { ...state, loading: false, error: null, currentUser: action.payload };
+
+    case ActionTypes.AUTH_LOGOUT:
+      return {
+        ...state,
+        currentUser: null,
+        records: [],
+        selectedEcoponto: null,
+        error: null,
+      };
+
+    case ActionTypes.USER_POINTS_UPDATED:
+      return {
+        ...state,
+        currentUser: state.currentUser
+          ? { ...state.currentUser, total_points: action.payload }
+          : null,
+      };
+
+    case ActionTypes.LEADERBOARD_LOADED:
+      return { ...state, loading: false, leaderboard: action.payload || [] };
+
+    case ActionTypes.ECOPONTOS_LOADED:
+      return { ...state, loading: false, ecopontos: action.payload || [] };
+
+    case ActionTypes.ECOPONTO_SELECTED:
+      return { ...state, selectedEcoponto: action.payload };
+
+    case ActionTypes.RECORDS_LOADED:
+      return { ...state, loading: false, records: action.payload || [] };
+
+    case ActionTypes.RECORD_CREATED:
+      return {
+        ...state,
+        loading: false,
+        error: null,
+        records: [action.payload, ...state.records],
+      };
+
+    case ActionTypes.RECORD_UPDATED:
+      return {
+        ...state,
+        loading: false,
+        error: null,
+        records: state.records.map((record) =>
+          record.id === action.payload.id ? action.payload : record
+        ),
+      };
+
+    case ActionTypes.RECORD_DELETED:
+      return {
+        ...state,
+        loading: false,
+        error: null,
+        records: state.records.filter((record) => record.id !== action.payload),
+      };
+
+    default:
+      return state;
   }
+}
 
-  _emitChange() {
-    for (const listener of this._listeners) {
+export function createEcoStore(dispatcher) {
+  const listeners = new Set();
+  let state = initialState;
+
+  function emitChange() {
+    for (const listener of listeners) {
       listener();
     }
   }
 
-  addChangeListener(listener) {
-    this._listeners.add(listener);
-  }
-
-  removeChangeListener(listener) {
-    this._listeners.delete(listener);
-  }
-
-  getState() {
-    return this._state;
-  }
-
-  _handleAction(action) {
-    switch (action.type) {
-      case ActionTypes.APP_LOADING:
-        this._state = { ...this._state, loading: true, error: null };
-        this._emitChange();
-        break;
-
-      case ActionTypes.APP_ERROR:
-        this._state = { ...this._state, loading: false, error: action.payload };
-        this._emitChange();
-        break;
-
-      case ActionTypes.CLEAR_ERROR:
-        this._state = { ...this._state, error: null };
-        this._emitChange();
-        break;
-
-      case ActionTypes.AUTH_SUCCESS:
-        this._state = {
-          ...this._state,
-          loading: false,
-          error: null,
-          currentUser: action.payload,
-        };
-        this._emitChange();
-        break;
-
-      case ActionTypes.AUTH_LOGOUT:
-        this._state = {
-          ...this._state,
-          currentUser: null,
-          records: [],
-          selectedEcoponto: null,
-          error: null,
-        };
-        this._emitChange();
-        break;
-
-      case ActionTypes.USER_POINTS_UPDATED:
-        this._state = {
-          ...this._state,
-          currentUser: this._state.currentUser
-            ? { ...this._state.currentUser, total_points: action.payload }
-            : null,
-        };
-        this._emitChange();
-        break;
-
-      case ActionTypes.LEADERBOARD_LOADED:
-        this._state = {
-          ...this._state,
-          loading: false,
-          leaderboard: action.payload || [],
-        };
-        this._emitChange();
-        break;
-
-      case ActionTypes.ECOPONTOS_LOADED:
-        this._state = {
-          ...this._state,
-          loading: false,
-          ecopontos: action.payload || [],
-        };
-        this._emitChange();
-        break;
-
-      case ActionTypes.ECOPONTO_SELECTED:
-        this._state = {
-          ...this._state,
-          selectedEcoponto: action.payload,
-        };
-        this._emitChange();
-        break;
-
-      case ActionTypes.RECORDS_LOADED:
-        this._state = {
-          ...this._state,
-          loading: false,
-          records: action.payload || [],
-        };
-        this._emitChange();
-        break;
-
-      case ActionTypes.RECORD_CREATED:
-        this._state = {
-          ...this._state,
-          loading: false,
-          error: null,
-          records: [action.payload, ...this._state.records],
-        };
-        this._emitChange();
-        break;
-
-      case ActionTypes.RECORD_UPDATED:
-        this._state = {
-          ...this._state,
-          loading: false,
-          error: null,
-          records: this._state.records.map((rec) =>
-            rec.id === action.payload.id ? action.payload : rec
-          ),
-        };
-        this._emitChange();
-        break;
-
-      case ActionTypes.RECORD_DELETED:
-        this._state = {
-          ...this._state,
-          loading: false,
-          error: null,
-          records: this._state.records.filter((rec) => rec.id !== action.payload),
-        };
-        this._emitChange();
-        break;
-
-      default:
-        break;
+  function handleAction(action) {
+    const nextState = ecoReducer(state, action);
+    if (nextState !== state) {
+      state = nextState;
+      emitChange();
     }
   }
+
+  const dispatchToken = dispatcher.register(handleAction);
+
+  return {
+    dispatchToken,
+    getState: () => state,
+    addChangeListener: (listener) => listeners.add(listener),
+    removeChangeListener: (listener) => listeners.delete(listener),
+  };
 }
 
-export const EcoStore = new EcoStoreClass();
+// Instância única partilhada por toda a aplicação.
+export const EcoStore = createEcoStore(Dispatcher);

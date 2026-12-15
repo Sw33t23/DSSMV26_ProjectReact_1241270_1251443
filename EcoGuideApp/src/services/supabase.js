@@ -1,3 +1,5 @@
+// Cliente Supabase único da aplicação. As queries vivem nos
+// repositórios (src/services/repositories/), não nas screens.
 import 'react-native-url-polyfill/auto';
 import 'expo-sqlite/localStorage/install';
 import { createClient } from '@supabase/supabase-js';

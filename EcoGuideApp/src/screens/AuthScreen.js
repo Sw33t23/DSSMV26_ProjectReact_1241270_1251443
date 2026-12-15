@@ -8,7 +8,8 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
-import { EcoActions } from '../flux/EcoActions';
+import { login, register } from '../flux/actions/authActions';
+import { clearError } from '../flux/actions/appActions';
 
 export function AuthScreen({ loading, error, onAuthenticated }) {
   const [isRegisterMode, setIsRegisterMode] = useState(false);
@@ -17,8 +18,8 @@ export function AuthScreen({ loading, error, onAuthenticated }) {
 
   const handleSubmit = async () => {
     const ok = isRegisterMode
-      ? await EcoActions.register(username, password)
-      : await EcoActions.login(username, password);
+      ? await register(username, password)
+      : await login(username, password);
 
     if (ok) {
       setPassword('');
@@ -65,7 +66,7 @@ export function AuthScreen({ loading, error, onAuthenticated }) {
         <TouchableOpacity
           style={styles.secondaryBtn}
           onPress={() => {
-            EcoActions.clearError();
+            clearError();
             setIsRegisterMode(!isRegisterMode);
           }}
         >

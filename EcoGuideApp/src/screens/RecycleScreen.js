@@ -8,7 +8,11 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
-import { EcoActions } from '../flux/EcoActions';
+import {
+  createRecycleRecord,
+  updateRecycleRecord,
+  deleteRecycleRecord,
+} from '../flux/actions/recycleActions';
 
 export function RecycleScreen({ selectedEcoponto, records, loading }) {
   const [sacksYellow, setSacksYellow] = useState('');
@@ -21,7 +25,7 @@ export function RecycleScreen({ selectedEcoponto, records, loading }) {
   const [editBlue, setEditBlue] = useState('');
 
   const handleSubmit = async () => {
-    const ok = await EcoActions.createRecycleRecord({
+    const ok = await createRecycleRecord({
       sacksYellow,
       sacksGreen,
       sacksBlue,
@@ -45,7 +49,7 @@ export function RecycleScreen({ selectedEcoponto, records, loading }) {
 
   const saveEdit = async () => {
     if (!editingRecord) return;
-    const ok = await EcoActions.updateRecycleRecord(editingRecord, {
+    const ok = await updateRecycleRecord(editingRecord, {
       sacksYellow: editYellow,
       sacksGreen: editGreen,
       sacksBlue: editBlue,
@@ -165,7 +169,7 @@ export function RecycleScreen({ selectedEcoponto, records, loading }) {
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.smallBtn, styles.deleteBtn]}
-                    onPress={() => EcoActions.deleteRecycleRecord(rec)}
+                    onPress={() => deleteRecycleRecord(rec)}
                   >
                     <Text style={styles.smallBtnText}>Apagar</Text>
                   </TouchableOpacity>

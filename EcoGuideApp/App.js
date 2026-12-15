@@ -8,7 +8,8 @@ import {
   StyleSheet,
 } from 'react-native';
 import { EcoStore } from './src/flux/EcoStore';
-import { EcoActions } from './src/flux/EcoActions';
+import { restoreSession, logout } from './src/flux/actions/authActions';
+import { fetchLeaderboard } from './src/flux/actions/leaderboardActions';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { EcopontosScreen } from './src/screens/EcopontosScreen';
@@ -23,7 +24,7 @@ export default function App() {
   useEffect(() => {
     const onChange = () => setState({ ...EcoStore.getState() });
     EcoStore.addChangeListener(onChange);
-    EcoActions.restoreSession();
+    restoreSession();
 
     return () => {
       EcoStore.removeChangeListener(onChange);
@@ -44,7 +45,7 @@ export default function App() {
     <SafeAreaView style={styles.container}>
       <View style={styles.topBar}>
         <Text style={styles.topBarTitle}>EcoGuide</Text>
-        <TouchableOpacity onPress={() => EcoActions.logout()}>
+        <TouchableOpacity onPress={() => logout()}>
           <Text style={styles.logoutText}>Sair</Text>
         </TouchableOpacity>
       </View>
@@ -60,7 +61,7 @@ export default function App() {
           <HomeScreen
             user={state.currentUser}
             onOpenLeaderboard={() => {
-              EcoActions.fetchLeaderboard();
+              fetchLeaderboard();
               setActiveTab('leaderboard');
             }}
           />
@@ -114,7 +115,7 @@ export default function App() {
         <TouchableOpacity
           style={styles.navBtn}
           onPress={() => {
-            EcoActions.fetchLeaderboard();
+            fetchLeaderboard();
             setActiveTab('leaderboard');
           }}
         >
@@ -159,4 +160,3 @@ const styles = StyleSheet.create({
   navText: { fontSize: 12, color: '#6b7280', fontWeight: '600' },
   navTextActive: { color: '#2e9e5b', fontWeight: '800' },
 });
-//ss

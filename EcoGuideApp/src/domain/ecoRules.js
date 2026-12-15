@@ -1,9 +1,15 @@
-export const POINTS_PER_SACK = {
-  yellow: 10, // Plástico/Metal
-  green: 10,  // Vidro
-  blue: 10,   // Papel/Cartão
-};
+// Regras de domínio do EcoGuide: funções puras, sem chamadas a APIs,
+// sem acesso à base de dados e sem estado. Tudo o que é "regra do jogo"
+// (pontos, medalhas, distâncias) vive aqui e pode ser testado isolado.
 
+// Pontos por saco reciclado, por cor do ecoponto.
+export const POINTS_PER_SACK = Object.freeze({
+  yellow: 10, // Plástico/Metal
+  green: 10, // Vidro
+  blue: 10, // Papel/Cartão
+});
+
+// Medalhas/níveis: um nível a cada 50 pontos.
 export const BADGES = [
   { level: 1, title: 'Eco-Iniciante', minPoints: 0, icon: '🌱' },
   { level: 2, title: 'Reciclador Júnior', minPoints: 50, icon: '🌿' },
@@ -18,18 +24,27 @@ export const BADGES = [
   { level: 11, title: 'Herói Sustentável', minPoints: 500, icon: '⭐' },
 ];
 
-export function calculateSacksPoints({ sacksYellow = 0, sacksGreen = 0, sacksBlue = 0 }) {
-  const y = Math.max(0, parseInt(sacksYellow, 10) || 0);
-  const g = Math.max(0, parseInt(sacksGreen, 10) || 0);
-  const b = Math.max(0, parseInt(sacksBlue, 10) || 0);
+// Normaliza as quantidades de sacos vindas da UI (strings dos inputs)
+// para inteiros não negativos.
+export function normalizeSacks({ sacksYellow = 0, sacksGreen = 0, sacksBlue = 0 } = {}) {
+  return {
+    yellow: Math.max(0, parseInt(sacksYellow, 10) || 0),
+    green: Math.max(0, parseInt(sacksGreen, 10) || 0),
+    blue: Math.max(0, parseInt(sacksBlue, 10) || 0),
+  };
+}
 
+export function calculateSacksPoints(sacks) {
+  const { yellow, green, blue } = normalizeSacks(sacks);
   return (
-    y * POINTS_PER_SACK.yellow +
-    g * POINTS_PER_SACK.green +
-    b * POINTS_PER_SACK.blue
+    yellow * POINTS_PER_SACK.yellow +
+    green * POINTS_PER_SACK.green +
+    blue * POINTS_PER_SACK.blue
   );
 }
 
+// Constrói o registo a gravar na tabela recycle_records, validando as
+// regras mínimas (pelo menos 1 saco e sessão iniciada).
 export function buildRecycleRecordPayload({
   sacksYellow,
   sacksGreen,
@@ -37,11 +52,9 @@ export function buildRecycleRecordPayload({
   userId,
   ecopontoId = null,
 }) {
-  const y = Math.max(0, parseInt(sacksYellow, 10) || 0);
-  const g = Math.max(0, parseInt(sacksGreen, 10) || 0);
-  const b = Math.max(0, parseInt(sacksBlue, 10) || 0);
+  const { yellow, green, blue } = normalizeSacks({ sacksYellow, sacksGreen, sacksBlue });
 
-  if (y + g + b <= 0) {
+  if (yellow + green + blue <= 0) {
     throw new Error('Introduz pelo menos 1 saco em uma das categorias.');
   }
   if (!userId) {
@@ -49,13 +62,26 @@ export function buildRecycleRecordPayload({
   }
 
   return {
-    sacks_yellow: y,
-    sacks_green: g,
-    sacks_blue: b,
-    points_earned: calculateSacksPoints({ sacksYellow: y, sacksGreen: g, sacksBlue: b }),
+    sacks_yellow: yellow,
+    sacks_green: green,
+    sacks_blue: blue,
+    points_earned: calculateSacksPoints({
+      sacksYellow: yellow,
+      sacksGreen: green,
+      sacksBlue: blue,
+    }),
     user_id: userId,
     ecoponto_id: ecopontoId,
   };
+}
+
+// Só os ecopontos da base de dados têm id numérico; os externos
+// (Google Places/OpenStreetMap) têm ids de texto e não podem ser
+// referenciados na foreign key recycle_records.ecoponto_id.
+export function normalizeEcopontoId(ecopontoId) {
+  return typeof ecopontoId === 'number' || /^\d+$/.test(String(ecopontoId || ''))
+    ? Number(ecopontoId)
+    : null;
 }
 
 export function getBadgeProgress(totalPoints = 0) {
@@ -77,98 +103,59 @@ export function getBadgeProgress(totalPoints = 0) {
   return { current, next, progressRatio };
 }
 
+// Distância em km entre duas coordenadas (fórmula de Haversine).
 export function getDistanceKm(lat1, lon1, lat2, lon2) {
   const toRad = (deg) => (deg * Math.PI) / 180;
-  const R = 6371;
+  const earthRadiusKm = 6371;
   const dLat = toRad(lat2 - lat1);
   const dLon = toRad(lon2 - lon1);
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
     Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  return earthRadiusKm * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
-export async function searchNearbyEcopontosFromMaps(latitude, longitude, radiusMeters = 5000) {
-  const apiKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY || '';
-  const results = [];
+// Junta os ecopontos externos (Places/OpenStreetMap) com os da base de
+// dados: acrescenta a distância a cada um, descarta duplicados da BD a
+// menos de 30 m de um externo, filtra pelo raio e ordena por distância.
+export function mergeNearbyEcopontos({
+  external,
+  fromDatabase,
+  latitude,
+  longitude,
+  radiusMeters,
+}) {
+  const databaseWithDistance = fromDatabase
+    .filter((ecoponto) => !ecoponto.external)
+    .map((ecoponto) => ({
+      ...ecoponto,
+      distanceKm: getDistanceKm(
+        latitude,
+        longitude,
+        Number(ecoponto.latitude),
+        Number(ecoponto.longitude)
+      ),
+    }));
 
-  // 1) Pesquisa via Google Places API em redor da posição GPS do utilizador
-  if (apiKey) {
-    try {
-      const url =
-        `https://maps.googleapis.com/maps/api/place/nearbysearch/json` +
-        `?location=${latitude},${longitude}` +
-        `&radius=${radiusMeters}` +
-        `&keyword=${encodeURIComponent('ecoponto')}` +
-        `&key=${encodeURIComponent(apiKey)}`;
-
-      const res = await fetch(url);
-      const json = await res.json();
-
-      if (json.status === 'OK' && Array.isArray(json.results)) {
-        json.results.forEach((place, index) => {
-          const lat = place.geometry?.location?.lat;
-          const lng = place.geometry?.location?.lng;
-          if (typeof lat === 'number' && typeof lng === 'number') {
-            results.push({
-              id: `gmaps_${place.place_id || index}`,
-              external: true,
-              name: place.name || 'Ecoponto',
-              latitude: lat,
-              longitude: lng,
-              address: place.vicinity || '',
-            });
-          }
-        });
-      }
-    } catch (_) {
-      // Continua para o fallback
+  const combined = [...external];
+  for (const databaseEcoponto of databaseWithDistance) {
+    const duplicatesExternal = combined.some(
+      (externalEcoponto) =>
+        getDistanceKm(
+          externalEcoponto.latitude,
+          externalEcoponto.longitude,
+          databaseEcoponto.latitude,
+          databaseEcoponto.longitude
+        ) < 0.03
+    );
+    if (!duplicatesExternal && databaseEcoponto.distanceKm <= radiusMeters / 1000) {
+      combined.push(databaseEcoponto);
     }
   }
 
-  // 2) Fallback via OpenStreetMap (Overpass) em redor da posição GPS do utilizador
-  if (results.length === 0) {
-    try {
-      const query =
-        `[out:json][timeout:10];(` +
-        `node["amenity"="recycling"](around:${radiusMeters},${latitude},${longitude});` +
-        `way["amenity"="recycling"](around:${radiusMeters},${latitude},${longitude});` +
-        `);out center 25;`;
+  combined.sort((a, b) => a.distanceKm - b.distanceKm);
+  databaseWithDistance.sort((a, b) => a.distanceKm - b.distanceKm);
 
-      const res = await fetch('https://overpass-api.de/api/interpreter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: `data=${encodeURIComponent(query)}`,
-      });
-      const json = await res.json();
-
-      if (Array.isArray(json.elements)) {
-        json.elements.forEach((el, index) => {
-          const lat = el.lat ?? el.center?.lat;
-          const lng = el.lon ?? el.center?.lon;
-          if (typeof lat === 'number' && typeof lng === 'number') {
-            const recyclingType = el.tags?.recycling_type || el.tags?.amenity || 'Reciclagem';
-            results.push({
-              id: `osm_${el.id || index}`,
-              external: true,
-              name: el.tags?.name || `Ecoponto (${recyclingType})`,
-              latitude: lat,
-              longitude: lng,
-              address: el.tags?.['addr:street'] || '',
-            });
-          }
-        });
-      }
-    } catch (_) {
-      // Sem resultados externos disponíveis
-    }
-  }
-
-  return results
-    .map((item) => ({
-      ...item,
-      distanceKm: getDistanceKm(latitude, longitude, item.latitude, item.longitude),
-    }))
-    .sort((a, b) => a.distanceKm - b.distanceKm);
+  return { combined, databaseWithDistance };
 }

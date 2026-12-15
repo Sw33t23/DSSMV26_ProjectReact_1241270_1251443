@@ -9,7 +9,7 @@ import {
   updateRecord,
   deleteRecord,
 } from '../../services/repositories/recycleRecordRepository';
-import { updateUserTotalPoints } from '../../services/repositories/userRepository';
+import { findUserById } from '../../services/repositories/userRepository';
 import {
   buildRecycleRecordPayload,
   calculateSacksPoints,
@@ -18,8 +18,18 @@ import {
 } from '../../domain/ecoRules';
 
 // Action creators dos registos de reciclagem (CRUD completo).
-// Depois de cada escrita, os pontos totais do utilizador são
-// atualizados na BD e na store, e o ranking é recarregado.
+// Os pontos totais são mantidos pela base de dados (trigger
+// tr_update_points_after_recycle em INSERT/UPDATE/DELETE); a app
+// apenas relê o utilizador depois de cada escrita para atualizar
+// a store e recarrega o ranking.
+
+// Relê o total de pontos já atualizado pelo trigger. Se a leitura
+// falhar, usa o valor calculado localmente como fallback de UI.
+async function refreshUserPoints(currentUser, fallbackPoints) {
+  const { data, error } = await findUserById(currentUser.id);
+  const totalPoints = !error && data ? data.total_points : fallbackPoints;
+  Dispatcher.dispatch({ type: ActionTypes.USER_POINTS_UPDATED, payload: totalPoints });
+}
 
 export async function fetchUserRecords(userId) {
   if (!userId) return;
@@ -55,11 +65,11 @@ export async function createRecycleRecord({ sacksYellow, sacksGreen, sacksBlue, 
       return false;
     }
 
-    const newTotalPoints = (Number(currentUser.total_points) || 0) + payload.points_earned;
-    await updateUserTotalPoints(currentUser.id, newTotalPoints);
-
     Dispatcher.dispatch({ type: ActionTypes.RECORD_CREATED, payload: data });
-    Dispatcher.dispatch({ type: ActionTypes.USER_POINTS_UPDATED, payload: newTotalPoints });
+    await refreshUserPoints(
+      currentUser,
+      (Number(currentUser.total_points) || 0) + payload.points_earned
+    );
     await fetchLeaderboard();
     return true;
   } catch (err) {
@@ -94,15 +104,14 @@ export async function updateRecycleRecord(record, { sacksYellow, sacksGreen, sac
     return false;
   }
 
+  Dispatcher.dispatch({ type: ActionTypes.RECORD_UPDATED, payload: data });
   if (currentUser) {
-    const updatedUserPoints = Math.max(0, (Number(currentUser.total_points) || 0) + pointsDiff);
-    await updateUserTotalPoints(currentUser.id, updatedUserPoints);
-
-    Dispatcher.dispatch({ type: ActionTypes.USER_POINTS_UPDATED, payload: updatedUserPoints });
+    await refreshUserPoints(
+      currentUser,
+      Math.max(0, (Number(currentUser.total_points) || 0) + pointsDiff)
+    );
     await fetchLeaderboard();
   }
-
-  Dispatcher.dispatch({ type: ActionTypes.RECORD_UPDATED, payload: data });
   return true;
 }
 
@@ -117,17 +126,13 @@ export async function deleteRecycleRecord(record) {
     return false;
   }
 
+  Dispatcher.dispatch({ type: ActionTypes.RECORD_DELETED, payload: record.id });
   if (currentUser) {
-    const updatedUserPoints = Math.max(
-      0,
-      (Number(currentUser.total_points) || 0) - (Number(record.points_earned) || 0)
+    await refreshUserPoints(
+      currentUser,
+      Math.max(0, (Number(currentUser.total_points) || 0) - (Number(record.points_earned) || 0))
     );
-    await updateUserTotalPoints(currentUser.id, updatedUserPoints);
-
-    Dispatcher.dispatch({ type: ActionTypes.USER_POINTS_UPDATED, payload: updatedUserPoints });
     await fetchLeaderboard();
   }
-
-  Dispatcher.dispatch({ type: ActionTypes.RECORD_DELETED, payload: record.id });
   return true;
 }

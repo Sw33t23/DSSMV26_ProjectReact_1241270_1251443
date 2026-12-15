@@ -29,9 +29,8 @@ export function insertUser({ username, password }) {
     .single();
 }
 
-export function updateUserTotalPoints(userId, totalPoints) {
-  return supabase.from('users').update({ total_points: totalPoints }).eq('id', userId);
-}
+// Nota: total_points não é atualizado pela app; é mantido pelo
+// trigger tr_update_points_after_recycle (ver supabase/).
 
 export function listUsersByPoints() {
   return supabase

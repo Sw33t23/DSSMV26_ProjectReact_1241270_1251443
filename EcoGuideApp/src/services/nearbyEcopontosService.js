@@ -83,7 +83,14 @@ async function searchOpenStreetMap(latitude, longitude, radiusMeters) {
       `[out:json][timeout:10];(` +
       `node["amenity"="recycling"](around:${radiusMeters},${latitude},${longitude});` +
       `way["amenity"="recycling"](around:${radiusMeters},${latitude},${longitude});` +
-      `);out center ${MAX_RESULTS};`;
+      // Sem limite de resultados de propósito: o Overpass não
+      // ordena por distância, por isso qualquer limite devolve um
+      // subconjunto arbitrário e pode esconder os ecopontos mais
+      // próximos (verificado: com limite 20, o mais perto da Granja
+      // aparecia a 1,75 km quando há um a 0,49 km). Pedimos todos
+      // no raio, ordenamos por distância cá e só depois cortamos
+      // para MAX_RESULTS.
+      `);out center;`;
 
     const res = await fetchWithTimeout('https://overpass-api.de/api/interpreter', {
       method: 'POST',
@@ -161,7 +168,20 @@ export async function searchNearbyEcopontosFromMaps(latitude, longitude, radiusM
   // houver poucos resultados perto, mostra na mesma os mais próximos
   // (a distância aparece na lista, por isso não engana ninguém).
   const withinRadius = sorted.filter((item) => item.distanceKm <= radiusMeters / 1000);
-  const results = withinRadius.length >= 3 ? withinRadius : sorted.slice(0, 5);
+  if (withinRadius.length < 3) {
+    return sorted.slice(0, 5);
+  }
 
-  return results.slice(0, MAX_RESULTS);
+  // Em zonas densas, os 20 mais próximos seriam quase só contentores
+  // sem nome do OpenStreetMap e os ecocentros do Google (com nome e
+  // morada) ficavam fora da lista. Reserva até 5 lugares para o
+  // Google e preenche o resto com os mais próximos do OSM; a lista
+  // final continua ordenada por distância.
+  const googleWithin = withinRadius.filter((item) => item.source === 'Google Maps');
+  const selected = googleWithin.slice(0, 5);
+  for (const item of withinRadius) {
+    if (selected.length >= MAX_RESULTS) break;
+    if (!selected.includes(item)) selected.push(item);
+  }
+  return selected.sort((a, b) => a.distanceKm - b.distanceKm);
 }

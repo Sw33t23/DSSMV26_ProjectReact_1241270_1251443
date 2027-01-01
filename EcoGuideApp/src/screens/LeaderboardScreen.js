@@ -5,6 +5,9 @@ export function LeaderboardScreen({ leaderboard, currentUserId }) {
   return (
     <View>
       <Text style={styles.sectionTitle}>🏆 Leaderboard Global</Text>
+      {leaderboard.length === 0 && (
+        <Text style={styles.emptyText}>Ainda não há utilizadores no ranking.</Text>
+      )}
       {leaderboard.map((u, idx) => {
         const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}º`;
         const isMe = u.id === currentUserId;
@@ -30,4 +33,5 @@ const styles = StyleSheet.create({
   },
   listItemSelected: { borderWidth: 1.5, borderColor: '#2e9e5b', backgroundColor: '#f0fdf4' },
   itemTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
+  emptyText: { textAlign: 'center', color: '#6b7280', marginTop: 10 },
 });

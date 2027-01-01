@@ -11,6 +11,22 @@ import {
   insertUser,
 } from '../../services/repositories/userRepository';
 import { saveSessionUserId, readSessionUserId } from '../../services/sessionStorage';
+import { isSupabaseConfigured } from '../../services/supabase';
+
+const NOT_CONFIGURED_MESSAGE =
+  'Configuração em falta: cria o ficheiro .env (ver .env.example) e reinicia a app.';
+
+// Traduz erros crus do Supabase/rede para mensagens apresentáveis.
+function friendlyError(error) {
+  const message = error?.message || '';
+  if (/duplicate|unique/i.test(message)) {
+    return 'Esse nome de utilizador já existe.';
+  }
+  if (/fetch|network|failed/i.test(message)) {
+    return 'Sem ligação ao servidor. Verifica a internet e tenta outra vez.';
+  }
+  return 'Ocorreu um erro inesperado. Tenta outra vez.';
+}
 
 // Action creators de autenticação: restaurar sessão, login, registo e
 // logout. Após autenticar, carregam-se os dados iniciais da app
@@ -27,6 +43,10 @@ function authenticate(user) {
 }
 
 export async function restoreSession() {
+  if (!isSupabaseConfigured) {
+    setError(NOT_CONFIGURED_MESSAGE);
+    return false;
+  }
   const savedId = readSessionUserId();
   if (!savedId) {
     return false;
@@ -37,7 +57,14 @@ export async function restoreSession() {
 
   const { data, error } = await findUserById(numericId);
 
-  if (error || !data) {
+  if (error) {
+    // Falha de rede/servidor: mantém a sessão guardada para a
+    // próxima abertura, em vez de fazer logout silencioso.
+    setError(friendlyError(error));
+    Dispatcher.dispatch({ type: ActionTypes.AUTH_LOGOUT });
+    return false;
+  }
+  if (!data) {
     saveSessionUserId(null);
     Dispatcher.dispatch({ type: ActionTypes.AUTH_LOGOUT });
     return false;
@@ -48,6 +75,10 @@ export async function restoreSession() {
 }
 
 export async function login(username, password) {
+  if (!isSupabaseConfigured) {
+    setError(NOT_CONFIGURED_MESSAGE);
+    return false;
+  }
   const cleanUser = (username || '').trim();
   const cleanPass = (password || '').trim();
 
@@ -61,7 +92,7 @@ export async function login(username, password) {
   const { data, error } = await findUserByCredentials(cleanUser, cleanPass);
 
   if (error) {
-    setError(error.message);
+    setError(friendlyError(error));
     return false;
   }
 
@@ -75,6 +106,10 @@ export async function login(username, password) {
 }
 
 export async function register(username, password) {
+  if (!isSupabaseConfigured) {
+    setError(NOT_CONFIGURED_MESSAGE);
+    return false;
+  }
   const cleanUser = (username || '').trim();
   const cleanPass = (password || '').trim();
 
@@ -95,7 +130,7 @@ export async function register(username, password) {
   const { data, error } = await insertUser({ username: cleanUser, password: cleanPass });
 
   if (error) {
-    setError(error.message);
+    setError(friendlyError(error));
     return false;
   }
 

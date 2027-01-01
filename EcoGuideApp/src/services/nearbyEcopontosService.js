@@ -1,88 +1,167 @@
 import { getDistanceKm } from '../domain/ecoRules';
 
-// Pesquisa de ecopontos externos perto de uma posição GPS:
-// 1) Google Places API (se houver chave configurada);
-// 2) fallback OpenStreetMap (Overpass API).
-// Devolve sempre uma lista (possivelmente vazia), já com a distância
-// a cada ecoponto e ordenada do mais próximo para o mais afastado.
-export async function searchNearbyEcopontosFromMaps(latitude, longitude, radiusMeters = 5000) {
+// Pesquisa de ecopontos perto da localização GPS do utilizador, para
+// mostrar os mais próximos (ordenados por distância):
+// 1) Google Places API (New) — Text Search "ecoponto" com bias para
+//    a posição do utilizador. Nota: a Places API legacy
+//    (nearbysearch) não está ativada no projeto Google e devolve
+//    REQUEST_DENIED; a API New está ativada e é a usada aqui.
+// 2) OpenStreetMap (Overpass API) — nós/áreas amenity=recycling.
+// As duas fontes são combinadas e deduplicadas (mesmo local a menos
+// de 50 m conta uma vez, com prioridade para o Google). Devolve
+// sempre uma lista (possivelmente vazia), com a distância a cada
+// ecoponto e ordenada do mais próximo para o mais afastado.
+
+const MAX_RESULTS = 20;
+const DEDUPE_DISTANCE_KM = 0.05;
+
+async function fetchWithTimeout(url, options, timeoutMs = 10000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function searchGooglePlaces(latitude, longitude, radiusMeters) {
   const apiKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY || '';
-  const results = [];
+  if (!apiKey) {
+    return [];
+  }
 
-  if (apiKey) {
-    try {
-      const url =
-        `https://maps.googleapis.com/maps/api/place/nearbysearch/json` +
-        `?location=${latitude},${longitude}` +
-        `&radius=${radiusMeters}` +
-        `&keyword=${encodeURIComponent('ecoponto')}` +
-        `&key=${encodeURIComponent(apiKey)}`;
+  try {
+    const res = await fetchWithTimeout('https://places.googleapis.com/v1/places:searchText', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask':
+          'places.id,places.displayName,places.location,places.formattedAddress',
+      },
+      body: JSON.stringify({
+        textQuery: 'ecoponto',
+        languageCode: 'pt',
+        maxResultCount: MAX_RESULTS,
+        locationBias: {
+          circle: {
+            center: { latitude, longitude },
+            radius: radiusMeters,
+          },
+        },
+      }),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !Array.isArray(json?.places)) {
+      return [];
+    }
 
-      const res = await fetch(url);
-      const json = await res.json();
+    return json.places
+      .filter(
+        (place) =>
+          typeof place.location?.latitude === 'number' &&
+          typeof place.location?.longitude === 'number'
+      )
+      .map((place, index) => ({
+        id: `gmaps_${place.id || index}`,
+        external: true,
+        source: 'Google Maps',
+        name: place.displayName?.text || 'Ecoponto',
+        latitude: place.location.latitude,
+        longitude: place.location.longitude,
+        address: place.formattedAddress || '',
+      }));
+  } catch (_) {
+    return [];
+  }
+}
 
-      if (json.status === 'OK' && Array.isArray(json.results)) {
-        json.results.forEach((place, index) => {
-          const lat = place.geometry?.location?.lat;
-          const lng = place.geometry?.location?.lng;
-          if (typeof lat === 'number' && typeof lng === 'number') {
-            results.push({
-              id: `gmaps_${place.place_id || index}`,
-              external: true,
-              name: place.name || 'Ecoponto',
-              latitude: lat,
-              longitude: lng,
-              address: place.vicinity || '',
-            });
-          }
-        });
-      }
-    } catch (_) {
-      // Continua para o fallback
+async function searchOpenStreetMap(latitude, longitude, radiusMeters) {
+  try {
+    const query =
+      `[out:json][timeout:10];(` +
+      `node["amenity"="recycling"](around:${radiusMeters},${latitude},${longitude});` +
+      `way["amenity"="recycling"](around:${radiusMeters},${latitude},${longitude});` +
+      `);out center ${MAX_RESULTS};`;
+
+    const res = await fetchWithTimeout('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        // O Overpass rejeita (406) o User-Agent padrão do Android
+        // (okhttp); identificar a app resolve e é a etiqueta pedida
+        // pela política de utilização do serviço.
+        'User-Agent': 'EcoGuideApp/1.0 (DSSMV student project)',
+      },
+      body: `data=${encodeURIComponent(query)}`,
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !Array.isArray(json?.elements)) {
+      return [];
+    }
+
+    return json.elements
+      .map((el, index) => {
+        const lat = el.lat ?? el.center?.lat;
+        const lng = el.lon ?? el.center?.lon;
+        if (typeof lat !== 'number' || typeof lng !== 'number') {
+          return null;
+        }
+        const recyclingType = el.tags?.recycling_type || el.tags?.amenity || 'Reciclagem';
+        return {
+          id: `osm_${el.id || index}`,
+          external: true,
+          source: 'OpenStreetMap',
+          name: el.tags?.name || `Ecoponto (${recyclingType})`,
+          latitude: lat,
+          longitude: lng,
+          address: el.tags?.['addr:street'] || '',
+        };
+      })
+      .filter(Boolean);
+  } catch (_) {
+    return [];
+  }
+}
+
+export async function searchNearbyEcopontosFromMaps(latitude, longitude, radiusMeters = 5000) {
+  const [googleResults, osmResults] = await Promise.all([
+    searchGooglePlaces(latitude, longitude, radiusMeters),
+    searchOpenStreetMap(latitude, longitude, radiusMeters),
+  ]);
+
+  // Google primeiro; o OSM só acrescenta locais que o Google não
+  // devolveu (a mais de 50 m de qualquer resultado já na lista).
+  const combined = [...googleResults];
+  for (const osmEcoponto of osmResults) {
+    const duplicate = combined.some(
+      (existing) =>
+        getDistanceKm(
+          existing.latitude,
+          existing.longitude,
+          osmEcoponto.latitude,
+          osmEcoponto.longitude
+        ) < DEDUPE_DISTANCE_KM
+    );
+    if (!duplicate) {
+      combined.push(osmEcoponto);
     }
   }
 
-  if (results.length === 0) {
-    try {
-      const query =
-        `[out:json][timeout:10];(` +
-        `node["amenity"="recycling"](around:${radiusMeters},${latitude},${longitude});` +
-        `way["amenity"="recycling"](around:${radiusMeters},${latitude},${longitude});` +
-        `);out center 25;`;
-
-      const res = await fetch('https://overpass-api.de/api/interpreter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: `data=${encodeURIComponent(query)}`,
-      });
-      const json = await res.json();
-
-      if (Array.isArray(json.elements)) {
-        json.elements.forEach((el, index) => {
-          const lat = el.lat ?? el.center?.lat;
-          const lng = el.lon ?? el.center?.lon;
-          if (typeof lat === 'number' && typeof lng === 'number') {
-            const recyclingType = el.tags?.recycling_type || el.tags?.amenity || 'Reciclagem';
-            results.push({
-              id: `osm_${el.id || index}`,
-              external: true,
-              name: el.tags?.name || `Ecoponto (${recyclingType})`,
-              latitude: lat,
-              longitude: lng,
-              address: el.tags?.['addr:street'] || '',
-            });
-          }
-        });
-      }
-    } catch (_) {
-      // Sem resultados externos disponíveis
-    }
-  }
-
-  return results
+  const sorted = combined
     .map((item) => ({
       ...item,
       distanceKm: getDistanceKm(latitude, longitude, item.latitude, item.longitude),
     }))
     .sort((a, b) => a.distanceKm - b.distanceKm);
+
+  // O Text Search do Google usa locationBias (não é um limite): pode
+  // devolver locais fora do raio. Filtra pelo raio pedido, mas se
+  // houver poucos resultados perto, mostra na mesma os mais próximos
+  // (a distância aparece na lista, por isso não engana ninguém).
+  const withinRadius = sorted.filter((item) => item.distanceKm <= radiusMeters / 1000);
+  const results = withinRadius.length >= 3 ? withinRadius : sorted.slice(0, 5);
+
+  return results.slice(0, MAX_RESULTS);
 }

@@ -146,6 +146,12 @@ export function EcopontosScreen({ ecopontos, selectedEcoponto, onSelectDone }) {
         <Text style={styles.primaryBtnText}>ECOPONTO MAIS PRÓXIMO (GPS)</Text>
       </TouchableOpacity>
 
+      {!locating && ecopontos.length === 0 && (
+        <Text style={styles.coordsText}>
+          Sem ecopontos para mostrar. Verifica a ligação e a permissão de localização.
+        </Text>
+      )}
+
       {ecopontos.map((ep, idx) => {
         const selected = selectedEcoponto?.id === ep.id;
         const dist =
@@ -178,6 +184,8 @@ export function EcopontosScreen({ ecopontos, selectedEcoponto, onSelectDone }) {
             {ep.address ? <Text style={styles.addressText}>{ep.address}</Text> : null}
             <Text style={styles.itemSub}>
               Lat: {Number(ep.latitude).toFixed(4)} | Lon: {Number(ep.longitude).toFixed(4)}
+              {' • '}
+              {ep.source || 'Base de dados'}
             </Text>
             <Text style={styles.selectHint}>
               {selected ? '✅ Selecionado' : 'Tocar para registar reciclagem aqui'}

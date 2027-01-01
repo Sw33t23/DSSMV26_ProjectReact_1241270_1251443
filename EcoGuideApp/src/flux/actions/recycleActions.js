@@ -13,6 +13,7 @@ import { findUserById } from '../../services/repositories/userRepository';
 import {
   buildRecycleRecordPayload,
   calculateSacksPoints,
+  MAX_SACKS_PER_CATEGORY,
   normalizeEcopontoId,
   normalizeSacks,
 } from '../../domain/ecoRules';
@@ -86,6 +87,14 @@ export async function updateRecycleRecord(record, { sacksYellow, sacksGreen, sac
 
   if (sacks.yellow + sacks.green + sacks.blue <= 0) {
     setError('O registo tem de ter pelo menos 1 saco.');
+    return false;
+  }
+  if (
+    sacks.yellow > MAX_SACKS_PER_CATEGORY ||
+    sacks.green > MAX_SACKS_PER_CATEGORY ||
+    sacks.blue > MAX_SACKS_PER_CATEGORY
+  ) {
+    setError(`Máximo de ${MAX_SACKS_PER_CATEGORY} sacos por categoria.`);
     return false;
   }
 

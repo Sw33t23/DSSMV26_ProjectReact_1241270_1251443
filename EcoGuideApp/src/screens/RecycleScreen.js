@@ -75,6 +75,7 @@ export function RecycleScreen({ selectedEcoponto, records, loading }) {
         <TextInput
           style={styles.sackInput}
           keyboardType="number-pad"
+          maxLength={3}
           placeholder="0"
           value={sacksYellow}
           onChangeText={setSacksYellow}
@@ -86,6 +87,7 @@ export function RecycleScreen({ selectedEcoponto, records, loading }) {
         <TextInput
           style={styles.sackInput}
           keyboardType="number-pad"
+          maxLength={3}
           placeholder="0"
           value={sacksGreen}
           onChangeText={setSacksGreen}
@@ -97,6 +99,7 @@ export function RecycleScreen({ selectedEcoponto, records, loading }) {
         <TextInput
           style={styles.sackInput}
           keyboardType="number-pad"
+          maxLength={3}
           placeholder="0"
           value={sacksBlue}
           onChangeText={setSacksBlue}
@@ -105,7 +108,11 @@ export function RecycleScreen({ selectedEcoponto, records, loading }) {
 
       {loading && <ActivityIndicator style={{ marginVertical: 8 }} />}
 
-      <TouchableOpacity style={styles.primaryBtn} onPress={handleSubmit}>
+      <TouchableOpacity
+        style={[styles.primaryBtn, loading && styles.btnDisabled]}
+        onPress={handleSubmit}
+        disabled={loading}
+      >
         <Text style={styles.primaryBtnText}>SUBMETER E GANHAR PONTOS</Text>
       </TouchableOpacity>
 
@@ -125,24 +132,31 @@ export function RecycleScreen({ selectedEcoponto, records, loading }) {
                     <TextInput
                       style={styles.editInput}
                       keyboardType="number-pad"
+                      maxLength={3}
                       value={editYellow}
                       onChangeText={setEditYellow}
                     />
                     <TextInput
                       style={styles.editInput}
                       keyboardType="number-pad"
+                      maxLength={3}
                       value={editGreen}
                       onChangeText={setEditGreen}
                     />
                     <TextInput
                       style={styles.editInput}
                       keyboardType="number-pad"
+                      maxLength={3}
                       value={editBlue}
                       onChangeText={setEditBlue}
                     />
                   </View>
                   <View style={styles.actionRow}>
-                    <TouchableOpacity style={styles.smallBtn} onPress={saveEdit}>
+                    <TouchableOpacity
+                      style={[styles.smallBtn, loading && styles.btnDisabled]}
+                      onPress={saveEdit}
+                      disabled={loading}
+                    >
                       <Text style={styles.smallBtnText}>Guardar</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -164,12 +178,30 @@ export function RecycleScreen({ selectedEcoponto, records, loading }) {
                       {rec.ecopontos?.name ? `• ${rec.ecopontos.name}` : ''}
                     </Text>
                   </View>
-                  <TouchableOpacity style={styles.smallBtn} onPress={() => startEditing(rec)}>
+                  <TouchableOpacity
+                    style={[styles.smallBtn, loading && styles.btnDisabled]}
+                    onPress={() => startEditing(rec)}
+                    disabled={loading}
+                  >
                     <Text style={styles.smallBtnText}>Editar</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.smallBtn, styles.deleteBtn]}
-                    onPress={() => deleteRecycleRecord(rec)}
+                    style={[styles.smallBtn, styles.deleteBtn, loading && styles.btnDisabled]}
+                    disabled={loading}
+                    onPress={() =>
+                      Alert.alert(
+                        'Apagar registo',
+                        `Apagar este registo de ${rec.points_earned} pts? Os pontos são retirados do teu total.`,
+                        [
+                          { text: 'Cancelar', style: 'cancel' },
+                          {
+                            text: 'Apagar',
+                            style: 'destructive',
+                            onPress: () => deleteRecycleRecord(rec),
+                          },
+                        ]
+                      )
+                    }
                   >
                     <Text style={styles.smallBtnText}>Apagar</Text>
                   </TouchableOpacity>
@@ -217,6 +249,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   primaryBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
+  btnDisabled: { opacity: 0.5 },
   emptyText: { textAlign: 'center', color: '#6b7280', marginTop: 10 },
   listItem: {
     backgroundColor: '#ffffff',

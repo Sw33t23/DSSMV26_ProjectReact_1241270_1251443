@@ -10,6 +10,7 @@ import {
 import { EcoStore } from './src/flux/EcoStore';
 import { restoreSession, logout } from './src/flux/actions/authActions';
 import { fetchLeaderboard } from './src/flux/actions/leaderboardActions';
+import { clearError } from './src/flux/actions/appActions';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { EcopontosScreen } from './src/screens/EcopontosScreen';
@@ -51,9 +52,9 @@ export default function App() {
       </View>
 
       {state.error && (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>{state.error}</Text>
-        </View>
+        <TouchableOpacity style={styles.errorBanner} onPress={() => clearError()}>
+          <Text style={styles.errorText}>{state.error}  ✕</Text>
+        </TouchableOpacity>
       )}
 
       <ScrollView contentContainerStyle={styles.scrollContent}>

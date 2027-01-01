@@ -1,5 +1,5 @@
-import { Dispatcher } from './Dispatcher';
-import { ActionTypes } from './ActionTypes';
+import { Dispatcher } from './Dispatcher.js';
+import { ActionTypes } from './ActionTypes.js';
 
 // EcoStore: guarda o estado global da aplicação e é a única a alterá-lo,
 // sempre em resposta a ações recebidas do Dispatcher.

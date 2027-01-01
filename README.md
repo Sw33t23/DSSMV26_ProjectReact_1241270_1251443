@@ -43,11 +43,40 @@ View volta a renderizar com o novo estado
 | `src/flux/actions/` | Action creators, um ficheiro por área (auth, ecopontos, reciclagem, ranking) |
 | `src/domain/ecoRules.js` | Regras puras: pontos por saco, medalhas, distâncias, validações |
 | `src/services/repositories/` | Acesso às tabelas do Supabase (`users`, `ecopontos`, `recycle_records`) |
-| `src/services/` | Cliente Supabase, sessão persistida, GPS (`expo-location`) e APIs externas de ecopontos (Google Places, com fallback OpenStreetMap/Overpass) |
+| `src/services/` | Cliente Supabase, sessão persistida, GPS (`expo-location`) e APIs externas de ecopontos (Google Places API (New) + OpenStreetMap/Overpass, combinadas e ordenadas por distância à localização do utilizador) |
 
 As screens não chamam o Supabase nem as APIs externas diretamente, e os
 repositórios não conhecem o Flux: quem liga as duas pontas são os action
 creators.
+
+## APIs REST utilizadas
+
+- **Supabase (PostgREST)** — CRUD completo sobre `users`, `ecopontos`
+  e `recycle_records`; `users.total_points` é mantido por um trigger
+  PostgreSQL em INSERT/UPDATE/DELETE de registos.
+- **Google Places API (New)** — Text Search "ecoponto" com bias para
+  a localização GPS do utilizador, para mostrar os ecopontos mais
+  próximos. (A Places API legacy não está ativada no projeto.)
+- **OpenStreetMap Overpass API** — nós/áreas `amenity=recycling`
+  num raio de 5 km; combinado com o Google e deduplicado por
+  proximidade (50 m).
+
+## Testes
+
+```bash
+cd EcoGuideApp
+npm test        # testes unitários (Node): regras, medalhas, Flux
+npm run lint    # ESLint (expo lint)
+```
+
+## Base de dados
+
+- `supabase/schema.sql` — schema completo (tabelas, trigger de
+  pontos, RLS, ecopontos de exemplo) para recriar o backend.
+- `supabase/fix-points-trigger-and-rls.sql` — correção aplicada
+  durante o desenvolvimento (trigger completo + RLS).
+- `supabase/demo-cleanup.sql` — limpeza dos dados de teste antes
+  da apresentação.
 
 ## Como correr
 

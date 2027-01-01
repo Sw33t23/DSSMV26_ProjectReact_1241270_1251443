@@ -9,6 +9,10 @@ export const POINTS_PER_SACK = Object.freeze({
   blue: 5, // Papel/Cartão
 });
 
+// Teto de sacos por categoria num registo (evita valores absurdos e
+// o overflow das colunas smallint da base de dados).
+export const MAX_SACKS_PER_CATEGORY = 100;
+
 // Medalhas/níveis: um nível a cada 50 pontos.
 export const BADGES = [
   { level: 1, title: 'Eco-Iniciante', minPoints: 0, icon: '🌱' },
@@ -56,6 +60,13 @@ export function buildRecycleRecordPayload({
 
   if (yellow + green + blue <= 0) {
     throw new Error('Introduz pelo menos 1 saco em uma das categorias.');
+  }
+  if (
+    yellow > MAX_SACKS_PER_CATEGORY ||
+    green > MAX_SACKS_PER_CATEGORY ||
+    blue > MAX_SACKS_PER_CATEGORY
+  ) {
+    throw new Error(`Máximo de ${MAX_SACKS_PER_CATEGORY} sacos por categoria.`);
   }
   if (!userId) {
     throw new Error('Tens de iniciar sessão para registar reciclagem.');

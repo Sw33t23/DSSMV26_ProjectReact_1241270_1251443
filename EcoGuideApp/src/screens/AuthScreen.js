@@ -57,7 +57,11 @@ export function AuthScreen({ loading, error, onAuthenticated }) {
         {error && <Text style={styles.errorText}>{error}</Text>}
         {loading && <ActivityIndicator style={{ marginBottom: 12 }} />}
 
-        <TouchableOpacity style={styles.primaryBtn} onPress={handleSubmit}>
+        <TouchableOpacity
+          style={[styles.primaryBtn, loading && styles.btnDisabled]}
+          onPress={handleSubmit}
+          disabled={loading}
+        >
           <Text style={styles.primaryBtnText}>
             {isRegisterMode ? 'REGISTAR E ENTRAR' : 'ENTRAR NA APLICAÇÃO'}
           </Text>
@@ -110,6 +114,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   primaryBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
+  btnDisabled: { opacity: 0.5 },
   secondaryBtn: {
     backgroundColor: '#e5e7eb',
     paddingVertical: 12,

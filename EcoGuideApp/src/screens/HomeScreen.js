@@ -10,9 +10,10 @@ export function HomeScreen({ user, onOpenLeaderboard }) {
     <View>
       <Text style={styles.greeting}>🌱 Olá, {user?.username}!</Text>
 
-      <View style={styles.card}>
-        <Text style={styles.cardLabel}>Os Teus Pontos</Text>
+      <View style={styles.heroCard}>
+        <Text style={styles.heroLabel}>OS TEUS PONTOS</Text>
         <Text style={styles.pointsBig}>{totalPoints} pts</Text>
+        <Text style={styles.heroSub}>Continua a reciclar para subir de nível 🌍</Text>
       </View>
 
       <View style={styles.card}>
@@ -38,26 +39,50 @@ export function HomeScreen({ user, onOpenLeaderboard }) {
 }
 
 const styles = StyleSheet.create({
-  greeting: { fontSize: 22, fontWeight: '700', color: '#1b3a28', textAlign: 'center', marginBottom: 16 },
-  card: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 16,
+  greeting: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#14532d',
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  heroCard: {
+    backgroundColor: '#166534',
+    borderRadius: 20,
+    padding: 22,
     marginBottom: 14,
+    alignItems: 'center',
+    shadowColor: '#14532d',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
     elevation: 2,
   },
-  cardLabel: { fontSize: 13, color: '#6b7280', textAlign: 'center' },
-  pointsBig: { fontSize: 32, fontWeight: '800', color: '#2e9e5b', textAlign: 'center', marginTop: 4 },
-  badgeTitle: { fontSize: 16, fontWeight: '700', color: '#1b3a28', textAlign: 'center', marginTop: 6 },
-  progressLabel: { fontSize: 12, color: '#6b7280', marginTop: 10, marginBottom: 6 },
-  progressTrack: { height: 8, backgroundColor: '#e5e7eb', borderRadius: 4, overflow: 'hidden' },
-  progressFill: { height: '100%', backgroundColor: '#2e9e5b' },
+  heroLabel: { fontSize: 12, color: '#bbf7d0', fontWeight: '700', letterSpacing: 1.2 },
+  pointsBig: { fontSize: 40, fontWeight: '800', color: '#ffffff', marginTop: 6 },
+  heroSub: { fontSize: 13, color: '#dcfce7', marginTop: 6 },
+  card: {
+    backgroundColor: '#ffffff',
+    borderRadius: 20,
+    padding: 18,
+    marginBottom: 14,
+    shadowColor: '#14532d',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  cardLabel: { fontSize: 13, color: '#6b7c70', textAlign: 'center', fontWeight: '600' },
+  badgeTitle: { fontSize: 17, fontWeight: '800', color: '#14532d', textAlign: 'center', marginTop: 6 },
+  progressLabel: { fontSize: 12, color: '#6b7c70', marginTop: 12, marginBottom: 6 },
+  progressTrack: { height: 10, backgroundColor: '#e3efe6', borderRadius: 999, overflow: 'hidden' },
+  progressFill: { height: '100%', backgroundColor: '#22c55e', borderRadius: 999 },
   primaryBtn: {
-    backgroundColor: '#2e9e5b',
-    paddingVertical: 13,
-    borderRadius: 8,
+    backgroundColor: '#16a34a',
+    paddingVertical: 15,
+    borderRadius: 14,
     alignItems: 'center',
     marginTop: 4,
   },
-  primaryBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
+  primaryBtnText: { color: '#ffffff', fontWeight: '800', fontSize: 14, letterSpacing: 0.4 },
 });

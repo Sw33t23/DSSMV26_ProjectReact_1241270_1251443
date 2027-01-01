@@ -24,13 +24,24 @@ export function BadgesScreen({ totalPoints }) {
 }
 
 const styles = StyleSheet.create({
-  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#1b3a28', marginBottom: 12 },
+  sectionTitle: { fontSize: 19, fontWeight: '800', color: '#14532d', marginBottom: 12 },
   listItem: {
     backgroundColor: '#ffffff',
-    padding: 13,
-    borderRadius: 10,
-    marginBottom: 8,
+    padding: 14,
+    borderRadius: 16,
+    marginBottom: 10,
+    opacity: 0.55,
+    shadowColor: '#14532d',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  badgeUnlocked: { borderLeftWidth: 4, borderLeftColor: '#2e9e5b' },
-  itemTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
+  badgeUnlocked: {
+    borderLeftWidth: 6,
+    borderLeftColor: '#22c55e',
+    backgroundColor: '#f0fdf4',
+    opacity: 1,
+  },
+  itemTitle: { fontSize: 14, fontWeight: '700', color: '#14231a' },
 });

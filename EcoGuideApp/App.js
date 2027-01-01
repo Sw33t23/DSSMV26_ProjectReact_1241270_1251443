@@ -45,8 +45,8 @@ export default function App() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.topBar}>
-        <Text style={styles.topBarTitle}>EcoGuide</Text>
-        <TouchableOpacity onPress={() => logout()}>
+        <Text style={styles.topBarTitle}>🌱 EcoGuide</Text>
+        <TouchableOpacity style={styles.logoutBtn} onPress={() => logout()}>
           <Text style={styles.logoutText}>Sair</Text>
         </TouchableOpacity>
       </View>
@@ -95,69 +95,77 @@ export default function App() {
       </ScrollView>
 
       <View style={styles.bottomNav}>
-        <TouchableOpacity style={styles.navBtn} onPress={() => setActiveTab('home')}>
-          <Text style={[styles.navText, activeTab === 'home' && styles.navTextActive]}>Início</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.navBtn} onPress={() => setActiveTab('ecopontos')}>
-          <Text style={[styles.navText, activeTab === 'ecopontos' && styles.navTextActive]}>
-            Ecopontos
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.navBtn} onPress={() => setActiveTab('recycle')}>
-          <Text style={[styles.navText, activeTab === 'recycle' && styles.navTextActive]}>
-            Reciclar
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.navBtn} onPress={() => setActiveTab('badges')}>
-          <Text style={[styles.navText, activeTab === 'badges' && styles.navTextActive]}>
-            Medalhas
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.navBtn}
-          onPress={() => {
-            fetchLeaderboard();
-            setActiveTab('leaderboard');
-          }}
-        >
-          <Text style={[styles.navText, activeTab === 'leaderboard' && styles.navTextActive]}>
-            Ranking
-          </Text>
-        </TouchableOpacity>
+        {[
+          { tab: 'home', icon: '🏠', label: 'Início' },
+          { tab: 'ecopontos', icon: '📍', label: 'Ecopontos' },
+          { tab: 'recycle', icon: '♻️', label: 'Reciclar' },
+          { tab: 'badges', icon: '🎖️', label: 'Medalhas' },
+          { tab: 'leaderboard', icon: '🏆', label: 'Ranking' },
+        ].map(({ tab, icon, label }) => (
+          <TouchableOpacity
+            key={tab}
+            style={[styles.navBtn, activeTab === tab && styles.navBtnActive]}
+            onPress={() => {
+              if (tab === 'leaderboard') fetchLeaderboard();
+              setActiveTab(tab);
+            }}
+          >
+            <Text style={styles.navIcon}>{icon}</Text>
+            <Text style={[styles.navText, activeTab === tab && styles.navTextActive]}>
+              {label}
+            </Text>
+          </TouchableOpacity>
+        ))}
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f6f5' },
+  container: { flex: 1, backgroundColor: '#eef6f0' },
   topBar: {
-    backgroundColor: '#1f2421',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    backgroundColor: '#14532d',
+    paddingHorizontal: 18,
+    paddingVertical: 16,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
   },
-  topBarTitle: { color: '#ffffff', fontSize: 18, fontWeight: '700' },
-  logoutText: { color: '#f87171', fontWeight: '700', fontSize: 14 },
+  topBarTitle: { color: '#ffffff', fontSize: 20, fontWeight: '800', letterSpacing: 0.3 },
+  logoutBtn: {
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  logoutText: { color: '#ffffff', fontWeight: '700', fontSize: 13 },
   scrollContent: { padding: 16, paddingBottom: 32 },
   errorBanner: {
     backgroundColor: '#fee2e2',
-    padding: 10,
+    padding: 12,
     marginHorizontal: 16,
-    marginTop: 10,
-    borderRadius: 8,
+    marginTop: 12,
+    borderRadius: 12,
   },
   errorText: { color: '#b91c1c', fontWeight: '600', textAlign: 'center' },
   bottomNav: {
     flexDirection: 'row',
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
-    borderColor: '#e5e7eb',
-    paddingVertical: 10,
+    borderColor: '#dcebe0',
+    paddingVertical: 8,
+    paddingHorizontal: 6,
   },
-  navBtn: { flex: 1, alignItems: 'center' },
-  navText: { fontSize: 12, color: '#6b7280', fontWeight: '600' },
-  navTextActive: { color: '#2e9e5b', fontWeight: '800' },
+  navBtn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 6,
+    borderRadius: 14,
+  },
+  navBtnActive: { backgroundColor: '#dcfce7' },
+  navIcon: { fontSize: 17, marginBottom: 2 },
+  navText: { fontSize: 11, color: '#6b7c70', fontWeight: '600' },
+  navTextActive: { color: '#15803d', fontWeight: '800' },
 });

@@ -24,14 +24,21 @@ export function LeaderboardScreen({ leaderboard, currentUserId }) {
 }
 
 const styles = StyleSheet.create({
-  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#1b3a28', marginBottom: 12 },
+  sectionTitle: { fontSize: 19, fontWeight: '800', color: '#14532d', marginBottom: 12 },
   listItem: {
     backgroundColor: '#ffffff',
-    padding: 13,
-    borderRadius: 10,
-    marginBottom: 8,
+    padding: 14,
+    borderRadius: 16,
+    marginBottom: 10,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    shadowColor: '#14532d',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  listItemSelected: { borderWidth: 1.5, borderColor: '#2e9e5b', backgroundColor: '#f0fdf4' },
-  itemTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
-  emptyText: { textAlign: 'center', color: '#6b7280', marginTop: 10 },
+  listItemSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
+  itemTitle: { fontSize: 15, fontWeight: '700', color: '#14231a' },
+  emptyText: { textAlign: 'center', color: '#6b7c70', marginTop: 10 },
 });

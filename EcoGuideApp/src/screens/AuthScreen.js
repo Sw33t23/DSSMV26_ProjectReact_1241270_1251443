@@ -30,10 +30,11 @@ export function AuthScreen({ loading, error, onAuthenticated }) {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.topBar}>
-        <Text style={styles.topBarTitle}>EcoGuide</Text>
+        <Text style={styles.topBarTitle}>🌱 EcoGuide</Text>
       </View>
 
       <View style={styles.body}>
+       <View style={styles.card}>
         <Text style={styles.header}>
           🌱 {isRegisterMode ? 'Criar Conta - EcoGuide' : 'EcoGuide Login'}
         </Text>
@@ -78,49 +79,66 @@ export function AuthScreen({ loading, error, onAuthenticated }) {
             {isRegisterMode ? 'JÁ TENS CONTA? FAZ LOGIN' : 'NÃO TENS CONTA? CRIAR CONTA'}
           </Text>
         </TouchableOpacity>
+       </View>
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#ffffff' },
+  container: { flex: 1, backgroundColor: '#eef6f0' },
   topBar: {
-    backgroundColor: '#1f2421',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    backgroundColor: '#14532d',
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
   },
-  topBarTitle: { color: '#ffffff', fontSize: 18, fontWeight: '700' },
-  body: { flex: 1, justifyContent: 'center', paddingHorizontal: 24 },
+  topBarTitle: { color: '#ffffff', fontSize: 20, fontWeight: '800' },
+  body: { flex: 1, justifyContent: 'center', paddingHorizontal: 20 },
+  card: {
+    backgroundColor: '#ffffff',
+    borderRadius: 20,
+    padding: 24,
+    shadowColor: '#14532d',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
+  },
   header: {
     fontSize: 22,
-    fontWeight: '700',
-    color: '#2f3e34',
+    fontWeight: '800',
+    color: '#14532d',
     textAlign: 'center',
     marginBottom: 24,
   },
   input: {
-    borderBottomWidth: 1,
-    borderColor: '#9ca3af',
-    paddingVertical: 10,
+    backgroundColor: '#f3f8f4',
+    borderWidth: 1,
+    borderColor: '#dcebe0',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
     fontSize: 16,
-    marginBottom: 16,
+    marginBottom: 14,
+    color: '#14231a',
   },
   primaryBtn: {
-    backgroundColor: '#2e9e5b',
-    paddingVertical: 13,
-    borderRadius: 8,
+    backgroundColor: '#16a34a',
+    paddingVertical: 15,
+    borderRadius: 12,
     alignItems: 'center',
     marginBottom: 12,
   },
-  primaryBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
+  primaryBtnText: { color: '#ffffff', fontWeight: '800', fontSize: 14, letterSpacing: 0.4 },
   btnDisabled: { opacity: 0.5 },
   secondaryBtn: {
-    backgroundColor: '#e5e7eb',
-    paddingVertical: 12,
-    borderRadius: 8,
+    backgroundColor: '#eef6f0',
+    paddingVertical: 13,
+    borderRadius: 12,
     alignItems: 'center',
   },
-  secondaryBtnText: { color: '#1f2937', fontWeight: '700', fontSize: 13 },
+  secondaryBtnText: { color: '#166534', fontWeight: '700', fontSize: 13 },
   errorText: { color: '#b91c1c', fontWeight: '600', textAlign: 'center', marginBottom: 10 },
 });

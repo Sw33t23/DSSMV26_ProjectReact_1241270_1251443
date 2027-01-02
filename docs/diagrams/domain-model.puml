@@ -1,0 +1,33 @@
+@startuml
+skinparam classAttributeIconSize 0
+class User {
+  id
+  username (unique)
+  password
+  totalPoints
+  createdAt
+}
+class RecyclingRecord {
+  id
+  sacksYellow / Green / Blue
+  pointsEarned
+  createdAt
+}
+class EcoPoint {
+  id
+  name
+  latitude
+  longitude
+  source (DB / Google / OSM)
+}
+class "Badge (level)" as Badge {
+  level 1..11
+  title
+  minPoints (every 50)
+}
+class Leaderboard
+User "1" -- "*" RecyclingRecord : registers
+RecyclingRecord "*" -- "0..1" EcoPoint : at
+User ..> Badge : unlocks by points
+User ..> Leaderboard : ranked in
+@enduml

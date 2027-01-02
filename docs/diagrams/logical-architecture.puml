@@ -1,0 +1,21 @@
+@startuml
+package View {
+  [App.js + screens]
+}
+package "Action Creators" {
+  [auth / ecoponto / recycle / leaderboard / app]
+}
+[Dispatcher] as Dispatcher
+[EcoStore + pure reducer] as Store
+package "Services / Repositories" {
+  [Supabase repositories]
+  [GPS / Places / Overpass / session]
+}
+[ecoRules (pure domain rules)] as Rules
+View --> [Action Creators] : calls
+[Action Creators] --> Dispatcher : dispatch(action)
+Dispatcher --> Store : delivers
+Store --> View : notify (re-render)
+[Action Creators] --> [Services / Repositories]
+[Services / Repositories] --> Rules
+@enduml

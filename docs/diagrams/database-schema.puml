@@ -1,0 +1,35 @@
+@startuml
+skinparam classAttributeIconSize 0
+entity users {
+  * id : bigint <<PK>>
+  --
+  username : text <<UNIQUE>>
+  password : text
+  total_points : bigint
+  created_at : timestamp
+}
+entity recycle_records {
+  * id : bigint <<PK>>
+  --
+  user_id : bigint <<FK>>
+  ecoponto_id : bigint <<FK, null>>
+  sacks_yellow/green/blue : smallint
+  points_earned : integer
+  created_at : timestamptz
+}
+entity ecopontos {
+  * id : bigint <<PK>>
+  --
+  name : text
+  latitude : double
+  longitude : double
+  created_at : timestamptz
+}
+users "1" -- "*" recycle_records
+ecopontos "0..1" -- "*" recycle_records
+note bottom of recycle_records
+  Trigger tr_update_points_after_recycle
+  maintains users.total_points on
+  INSERT / UPDATE / DELETE
+end note
+@enduml

@@ -1,0 +1,21 @@
+@startuml
+node "Mobile device (Expo Go)" as Phone {
+  [React Native app]
+  [GPS sensor]
+  [Local session storage]
+}
+cloud Supabase {
+  [PostgreSQL + PostgREST]
+}
+cloud "Google Places API (New)" as Places
+cloud "OpenStreetMap Overpass" as Overpass
+node Development {
+  [VS Code]
+  [GitHub repository]
+  [Metro bundler]
+}
+Phone --> Supabase : HTTPS REST (CRUD)
+Phone --> Places : HTTPS
+Phone --> Overpass : HTTPS
+Development --> Phone : JS bundle (LAN / tunnel)
+@enduml

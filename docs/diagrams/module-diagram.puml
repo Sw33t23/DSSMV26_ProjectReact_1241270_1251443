@@ -1,0 +1,47 @@
+@startuml
+skinparam classAttributeIconSize 0
+class Dispatcher {
+  register(cb)
+  unregister(id)
+  dispatch(action)
+}
+class EcoStore {
+  getState()
+  addChangeListener()
+  ecoReducer(state, action)
+}
+class ActionTypes <<frozen>>
+class "Screens (View)" as Screens
+class "Action Creators" as Actions {
+  login / register / logout
+  fetchNearbyEcopontos()
+  create/update/deleteRecord()
+  fetchLeaderboard()
+}
+class Repositories {
+  userRepository
+  ecopontoRepository
+  recycleRecordRepository
+}
+class Services {
+  supabase client
+  locationService (GPS)
+  nearbyEcopontosService
+  sessionStorage
+}
+class ecoRules {
+  POINTS_PER_SACK
+  BADGES
+  calculateSacksPoints()
+  getDistanceKm()
+}
+Screens --> Actions : calls
+Actions --> Dispatcher : dispatch
+Dispatcher --> EcoStore : delivers
+EcoStore --> Screens : notify (re-render)
+Actions --> Repositories : queries
+Actions --> Services
+Services --> ecoRules : uses rules
+Repositories --> [Supabase tables] : REST CRUD
+Services --> [External APIs] : HTTPS
+@enduml

@@ -78,6 +78,16 @@ npm run lint    # ESLint (expo lint)
 - `supabase/demo-cleanup.sql` — limpeza dos dados de teste antes
   da apresentação.
 
+
+## Documentação
+
+A documentação do projeto encontra-se na pasta `docs/`:
+
+- `docs/report/DSSMV26_ProjectReact_report_1241270_1251443.pdf` — relatório técnico compilado (16 págs.).
+- `docs/report/DSSMV26_ProjectReact_report_1241270_1251443.tex` — código-fonte LaTeX do relatório.
+- `docs/report/figures/` — diagramas e capturas de ecrã  da aplicação usados no relatório.
+- `docs/diagrams/` — diagramas principais em `.png` e `.puml`: modelo de domínio, casos de uso (UC1–UC10), arquitetura física e lógica (Flux), organização do código, diagrama de módulos, sequência e esquema da base de dados.
+
 ## Como correr
 
 ```bash

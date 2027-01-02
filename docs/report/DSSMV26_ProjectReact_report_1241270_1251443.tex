@@ -1,0 +1,531 @@
+% EcoGuide -- Technical Report (ProjectReact, DSSMV 2026/2027)
+% Compile with: pdflatex DSSMV26_ProjectReact_report_1241270_1251443.tex  (run twice)
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{lmodern}
+\usepackage{amsmath}
+
+\definecolor{ecogreen}{HTML}{166534}
+\titleformat{\section}{\normalfont\large\bfseries\color{ecogreen}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries\color{ecogreen}}{\thesubsection}{0.6em}{}
+\setlist[itemize]{leftmargin=*, itemsep=2pt, topsep=4pt}
+\setlist[enumerate]{leftmargin=*, itemsep=2pt, topsep=4pt}
+\renewcommand{\arraystretch}{1.25}
+
+\newcommand{\fig}[3]{%
+  \begin{figure}[H]
+    \centering
+    \includegraphics[width=#2\textwidth]{figures/#1}
+    \caption{#3}
+    \label{fig:#1}
+  \end{figure}}
+
+\newcommand{\ucspec}[5]{%
+  \begin{table}[H]
+    \centering\small
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries}p{3.1cm}X@{}}
+      \toprule
+      Description & #1 \\
+      Pre-condition & #2 \\
+      Post-condition & #3 \\
+      Basic path & #4 \\
+      Alternative path & #5 \\
+      \bottomrule
+    \end{tabularx}
+  \end{table}}
+
+\title{\textbf{\color{ecogreen}EcoGuide: Technical Report}\\[2mm]
+\large Cross-platform recycling gamification app (ProjectReact)}
+\author{Rui Silva -- 1251443 \and Gon\c{c}alo Matos -- 1241270}
+\date{LETI/ISEP -- Desenvolvimento de Software e Sistemas M\'oveis (DSSMV), 2026/2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This report documents EcoGuide, a cross-platform mobile application developed
+in React Native (Expo) for the DSSMV course unit. EcoGuide promotes urban
+recycling through gamification: users find nearby eco points using the
+device GPS position, register the recycling sacks they deposit by colour
+(yellow/plastic, green/glass, blue/paper), earn ecological points, unlock
+badge levels and compete on a global leaderboard. The application follows
+the mandatory \textbf{Flux} architectural pattern with unidirectional data
+flow and communicates with three REST APIs -- Supabase (PostgREST) for
+persistent data with full CRUD operations, the Google Places API (New) and
+the OpenStreetMap Overpass API for nearby eco points -- merging and ranking
+the external results by distance to the user. Points are maintained
+transactionally by a PostgreSQL trigger, which is the single source of truth
+for each user's total. The report covers the context, analysis (domain
+model, requirements and use cases), design (physical and logical
+architecture, code organisation, module and database diagrams), the user
+interface, implementation details and the tests performed, including unit
+tests, static analysis, bundle builds for Android and iOS, live API checks
+and on-device validation.
+\end{abstract}
+
+\noindent\textbf{Keywords:} React Native, Expo, Flux, REST API, Supabase,
+Google Places, OpenStreetMap, GPS, recycling, gamification.
+
+\section{Context}
+
+As part of the Software and Mobile Systems Development course (DSSMV), each
+team was asked to develop a cross-platform mobile application in React
+Native that communicates with REST APIs, exploits Create, Read, Update and
+Delete (CRUD) operations and follows the Flux architectural pattern. The
+code is hosted on GitHub, and the application is demonstrated on a real
+device.
+
+Our project, \textbf{EcoGuide}, reuses the concept first explored in the
+Android (ProjectDroid) module -- promoting and managing urban recycling
+through gamification -- and re-implements it as a cross-platform React
+Native application. The user searches for eco points near their geographic
+position, registers recycling deposits by specifying the quantity of sacks
+of each colour, and automatically earns ecological points: \textbf{15 points
+per yellow sack} (plastic/metal), \textbf{10 per green sack} (glass) and
+\textbf{5 per blue sack} (paper/cardboard). Points unlock badge levels
+(one level every 50 points, up to level 11) and feed a global leaderboard,
+encouraging continuous recycling habits. Registration and login give each
+user a persistent profile and recycling history, which can be edited or
+deleted, with the point total adjusted accordingly.
+
+Technically, the application is written in JavaScript with React Native and
+Expo, uses a hand-written Flux implementation (no Redux), persists data in
+a Supabase PostgreSQL database accessed through its REST interface, and
+combines two external location APIs -- Google Places and OpenStreetMap --
+to find the eco points closest to the user.
+
+\section{Analysis}
+
+\subsection{Domain Model}
+
+As illustrated in Figure~\ref{fig:domain-model.png}, the domain is centred on
+the \textbf{User}, who accumulates ecological points. Through
+\textbf{RecyclingRecords}, users register their recycling actions by
+specifying the quantity of sacks deposited per colour; each record stores
+the points earned and may be associated with a physical \textbf{EcoPoint}
+with geographical coordinates. Eco points come from three sources: the
+application database, Google Places and OpenStreetMap; external points are
+shown and selectable but are not persisted, so a record created at an
+external point simply has no database eco point associated. The user's
+total points determine the current \textbf{Badge} level and their position
+in the \textbf{Leaderboard}.
+
+\fig{domain-model.png}{0.92}{Domain model diagram}
+
+\subsection{Non-functional Requirements}
+
+\begin{itemize}
+  \item \textbf{Usability:} graphical mobile interface with bottom-tab
+        navigation; the main flow (find eco point $\rightarrow$ register
+        recycling $\rightarrow$ earn points) must take only a few taps.
+  \item \textbf{Reliability:} robust validation and error handling to
+        prevent crashes on invalid data, duplicate accounts, missing GPS
+        permission or unavailable network/APIs; destructive actions ask
+        for confirmation and buttons are disabled while requests run, so
+        double taps cannot duplicate records.
+  \item \textbf{Performance:} low memory footprint; external searches are
+        issued in parallel with timeouts and results are deduplicated and
+        capped before rendering.
+  \item \textbf{Supportability:} a single codebase for Android and iOS
+        (React Native/Expo), demonstrated on a real device through Expo Go.
+  \item \textbf{Design constraints:} mandatory Flux architectural pattern
+        with unidirectional data flow and clear separation of concerns.
+  \item \textbf{Implementation constraints:} JavaScript, React Native and
+        Expo; REST communication for all remote data.
+  \item \textbf{Interface constraints:} mobile graphical interface
+        following the platform conventions, with map visualisation.
+\end{itemize}
+
+\subsection{Functional Requirements}
+
+The overall use case diagram (Figure~\ref{fig:use-case-diagram.png}) shows the
+interactions between the user, the EcoGuide system and the external
+services. The flow begins with identity management (UC1, UC2), including
+restoring a previous session. Once authenticated, the user locates eco
+points near their GPS position (UC3) and visualises them on a map (UC9).
+From there, the core functionality is registering recycling actions (UC4),
+which obligatorily includes point allocation (UC5, \texttt{<<include>>})
+and conditionally unlocks badges (UC6, \texttt{<<extend>>}). Records can
+later be edited or deleted (UC10), completing the CRUD cycle. Progress is
+consulted in the profile/dashboard (UC7) and on the global leaderboard
+(UC8).
+
+\fig{use-case-diagram.png}{0.95}{Use case diagram}
+
+\fig{uc1-create-account.png}{0.98}{UC1 -- Create account}
+\ucspec{Creates a new user account in the system.}
+  {None.}
+  {The account is created, stored in the database and the session starts.}
+  {1. The user enters a username and password. 2. The system validates the
+   fields. 3. The system checks that the username is free. 4. The system
+   inserts the user with zero points and saves the session.}
+  {Empty fields or duplicate username $\rightarrow$ error message, no
+   account created.}
+
+\fig{uc2-login.png}{0.98}{UC2 -- Login / restore session}
+\ucspec{Authenticates the user, or restores the previous session on startup.}
+  {The account must already exist (login), or a session user id is stored
+   on the device (restore).}
+  {The user accesses the application and initial data is loaded.}
+  {1. The user enters credentials (or the stored session is read).
+   2. The system queries the \texttt{users} table. 3. On success, the
+   session is saved and eco points, records and leaderboard are loaded.}
+  {Invalid credentials $\rightarrow$ error message. Network failure during
+   restore keeps the stored session for the next launch.}
+
+\fig{uc3-search-ecopoints.png}{0.98}{UC3 -- Search nearby eco points}
+\ucspec{Finds the eco points closest to the user's GPS position.}
+  {The user is logged in and grants location permission.}
+  {Nearby eco points are displayed, ordered by distance, each labelled
+   with its source (Google Maps, OpenStreetMap or database).}
+  {1. The user opens the Ecopontos tab. 2. The system obtains the GPS
+   position. 3. Google Places (New) and OpenStreetMap Overpass are
+   queried in parallel within a 5\,km radius. 4. Results are merged,
+   deduplicated (50\,m) and sorted by distance. 5. Database eco points
+   are merged in and everything is shown in the list and on the map.}
+  {Permission denied or no external results $\rightarrow$ warning and the
+   database eco points are shown.}
+
+\fig{uc4-register-recycling.png}{0.98}{UC4 -- Register recycling}
+\ucspec{Registers a recycling action, optionally at a selected eco point.}
+  {The user is logged in.}
+  {A new recycling record is created and the user's points are updated
+   (UC5).}
+  {1. The user optionally selects an eco point. 2. The user enters the
+   number of sacks per colour. 3. The system validates the input (at
+   least one sack, at most 100 per category). 4. The record is inserted
+   through the REST API. 5. The database trigger updates the total.}
+  {All-zero or excessive quantities $\rightarrow$ validation error,
+   nothing is saved.}
+
+\fig{uc5-earn-points.png}{0.98}{UC5 -- Earn points}
+\ucspec{Automatically calculates and assigns ecological points after a
+  valid recycling record.}
+  {The recycling record was saved successfully.}
+  {The user's accumulated points are updated and the leaderboard is
+   refreshed.}
+  {1. Points are computed as $15\cdot\text{yellow} + 10\cdot\text{green} +
+   5\cdot\text{blue}$. 2. \texttt{points\_earned} is stored with the
+   record. 3. A PostgreSQL trigger adds it to \texttt{users.total\_points}.
+   4. The app re-reads the user and the leaderboard.}
+  {Editing or deleting a record adjusts the total by the difference,
+   handled by the same trigger.}
+
+\fig{uc6-unlock-badge.png}{0.98}{UC6 -- Unlock badge}
+\ucspec{Conditionally awards a badge level when point thresholds are reached.}
+  {The user's points were updated.}
+  {The current level and progress are shown on Home and on the Badges
+   screen.}
+  {1. The system compares the total with the thresholds (one level every
+   50 points, 11 levels). 2. The level and progress ratio are computed.
+   3. Unlocked badges are highlighted; locked ones show their threshold.}
+  {Below the next threshold $\rightarrow$ only the progress bar advances.}
+
+\fig{uc7-profile-stats.png}{0.98}{UC7 -- View profile and stats}
+\ucspec{Shows the user's points, current badge level and progress.}
+  {The user is logged in.}
+  {The dashboard is presented with up-to-date values.}
+  {1. The user opens Home. 2. Total points, current level and progress to
+   the next level are displayed. 3. The recycling history is available in
+   the Reciclar tab.}
+  {---}
+
+\fig{uc8-leaderboard.png}{0.98}{UC8 -- View leaderboard}
+\ucspec{Displays a ranked list of users by accumulated points.}
+  {The user is logged in.}
+  {The ordered leaderboard is presented, highlighting the current user.}
+  {1. The user opens Ranking. 2. Users are queried ordered by
+   \texttt{total\_points} descending. 3. The top three receive medals.
+   4. The list is refreshed after every recycling write.}
+  {No users $\rightarrow$ empty-state message.}
+
+\fig{uc9-view-map.png}{0.98}{UC9 -- View map}
+\ucspec{Displays eco points on an interactive map and allows selecting one
+  to register recycling.}
+  {The user is logged in; location permission granted for centring.}
+  {The map is displayed and a selection navigates to UC4.}
+  {1. The map is centred on the GPS position. 2. Markers are drawn for
+   the eco points found. 3. The ``nearest eco point'' button selects the
+   closest one. 4. Tapping a marker/callout or list item selects it and
+   opens the Reciclar tab.}
+  {GPS unavailable $\rightarrow$ warning; the list remains usable.}
+
+\fig{uc10-edit-delete.png}{0.98}{UC10 -- Edit / delete record}
+\ucspec{Edits the sack quantities of a record or deletes it, keeping the
+  point total consistent.}
+  {The user is logged in and has at least one record.}
+  {The record and the user's total points are updated.}
+  {1. In the history, the user taps Edit or Delete. 2. Deletion asks for
+   confirmation. 3. The update/delete is sent through the REST API.
+   4. The trigger adjusts \texttt{total\_points} by the difference.}
+  {Invalid quantities $\rightarrow$ validation error, record unchanged.}
+
+\section{Design}
+
+This section presents the physical and logical architectures, the code
+organisation, the module diagram (the design-level equivalent of a class
+diagram for this functional codebase), the database schema, a sequence
+diagram for the core flow and the user interface.
+
+\subsection{Physical Architecture}
+
+The application runs on the user's mobile device (Android or iOS, through
+Expo Go during development and demonstration) and communicates over HTTPS
+with three remote services: Supabase, which hosts the PostgreSQL database
+and exposes it through PostgREST; the Google Places API (New); and the
+OpenStreetMap Overpass API. The device GPS provides the position used to
+rank eco points by distance. During development, the Metro bundler serves
+the JavaScript bundle to the device over the local network or a tunnel, and
+the code is versioned on GitHub (Figure~\ref{fig:physical-architecture.png}).
+
+\fig{physical-architecture.png}{0.95}{Physical architecture}
+
+\subsection{Logical Architecture}
+
+EcoGuide follows the mandatory \textbf{Flux} pattern
+(Figure~\ref{fig:logical-architecture.png}). Views (screens) never change
+global state directly: they call \emph{action creators}, which talk to
+services/repositories and dispatch actions through a single
+\emph{Dispatcher}. The \emph{EcoStore} is the only holder of global state
+and updates it through a pure reducer, then notifies the views, which
+re-render. This unidirectional flow -- View $\rightarrow$ Action Creators
+$\rightarrow$ Dispatcher $\rightarrow$ Store $\rightarrow$ View -- makes
+every state transition traceable to one action type. Domain rules (points,
+badges, distances, validation) live in a pure module with no I/O, which
+makes them directly unit-testable.
+
+\fig{logical-architecture.png}{0.82}{Logical architecture (Flux)}
+
+\subsection{Implementation}
+
+\subsubsection{Code Organisation}
+
+Figure~\ref{fig:code-organization.png} maps the project folders to their
+responsibilities. Screens contain only UI and local state; action creators
+are split by area (auth, eco points, recycling, leaderboard, app);
+repositories isolate all Supabase table access; services isolate the GPS,
+the external eco point APIs and session persistence. The whole codebase is
+functional -- components and modules are functions, with no classes.
+
+\fig{code-organization.png}{0.9}{Code organisation}
+
+\subsubsection{Module Diagram}
+
+Figure~\ref{fig:module-diagram.png} is the design-level diagram of the main
+modules and their operations. The Dispatcher and EcoStore are created by
+factory functions; action types are frozen constants; repositories return
+the Supabase \texttt{\{data, error\}} shape and let action creators decide
+what to dispatch.
+
+\fig{module-diagram.png}{0.98}{Module diagram}
+
+\subsubsection{Database Schema}
+
+The database (Figure~\ref{fig:database-schema.png}) has three tables.
+\texttt{users} stores credentials and the accumulated
+\texttt{total\_points}; \texttt{recycle\_records} stores each deposit with
+its sack quantities and earned points, referencing the user and optionally
+a database eco point; \texttt{ecopontos} stores registered eco points with
+coordinates. A trigger, \texttt{tr\_update\_points\_after\_recycle},
+maintains \texttt{total\_points} on insert, update and delete of records,
+so the database -- not the client -- is the single source of truth for
+points and the total can never drift from the history. Row Level Security
+is enabled on all tables. The complete schema is versioned in
+\texttt{supabase/schema.sql}, so the backend can be recreated from scratch.
+
+\fig{database-schema.png}{0.95}{Database schema}
+
+\subsubsection{Sequence Diagram -- Register Recycling}
+
+Figure~\ref{fig:sequence-register-recycling.png} details the core flow: the
+screen calls the action creator, which validates the input and computes
+points with the domain rules, inserts the record through the repository,
+the trigger updates the user's total, and the store is updated with the new
+record and total before the views re-render.
+
+\fig{sequence-register-recycling.png}{0.98}{Sequence diagram -- register recycling}
+
+\subsection{User Interface}
+
+The interface uses a green visual identity, rounded cards and a bottom
+navigation bar with five tabs: In\'icio (Home), Ecopontos, Reciclar,
+Medalhas (Badges) and Ranking. Figures~\ref{fig:screens-auth} and
+\ref{fig:screens-recycle} show the main screens. Authentication
+is a centred card with login/registration modes. Home highlights the point
+total, current badge level and progress bar. The Ecopontos screen combines
+the map (centred on the GPS position, with markers) with the distance
+ordered list, each item labelled with its source, and a ``nearest eco
+point'' button. The Reciclar screen colour-codes the sack inputs by
+category (yellow, green, blue) and lists the history with edit/delete
+actions. Badges shows the eleven levels, unlocked highlighted and locked
+dimmed with their thresholds. Ranking lists users by points with medals
+for the top three and highlights the current user.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.30\textwidth]{figures/screens/screen-auth.png}\hfill
+  \includegraphics[width=0.30\textwidth]{figures/screens/screen-home.png}\hfill
+  \includegraphics[width=0.30\textwidth]{figures/screens/screen-ecopontos.png}
+  \caption{Authentication, Home dashboard and Ecopontos (map + list) screens}
+  \label{fig:screens-auth}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.30\textwidth]{figures/screens/screen-recycle.png}\hfill
+  \includegraphics[width=0.30\textwidth]{figures/screens/screen-badges.png}\hfill
+  \includegraphics[width=0.30\textwidth]{figures/screens/screen-leaderboard.png}
+  \caption{Reciclar, Medalhas and Ranking screens}
+  \label{fig:screens-recycle}
+\end{figure}
+
+\section{Implementation Details}
+
+\textbf{REST APIs and CRUD.} All persistent data goes through the Supabase
+REST interface (PostgREST) via the \texttt{@supabase/supabase-js} client,
+isolated in repositories. Table~\ref{tab:crud} summarises the CRUD
+coverage. In addition, two read-only external APIs are consumed: Google
+Places API (New) Text Search with a location bias on the user's position,
+and the OpenStreetMap Overpass API querying \texttt{amenity=recycling}
+elements within 5\,km. Both are queried in parallel with timeouts; results
+are merged, deduplicated within 50\,m (Google taking priority, as it
+provides names and addresses), sorted by Haversine distance and capped,
+reserving places for Google results so named eco centres are not crowded
+out by unnamed containers in dense areas. A detail found during testing:
+the Overpass service rejects the default Android user-agent with HTTP 406,
+so the application identifies itself with an explicit
+\texttt{User-Agent} header; likewise, result limits on Overpass return an
+arbitrary subset rather than the nearest points, so the query is unbounded
+and sorting/capping happens client-side.
+
+\begin{table}[H]
+  \centering\small
+  \caption{CRUD operations over the REST APIs}
+  \label{tab:crud}
+  \begin{tabularx}{\textwidth}{@{}lXXXX@{}}
+    \toprule
+    Entity & Create & Read & Update & Delete \\
+    \midrule
+    User & Register & Login, session restore, leaderboard & Points via DB trigger & --- \\
+    Recycling record & Register recycling & History list & Edit sacks & Delete record \\
+    Eco point (DB) & Seed/admin & List merged with external results & --- & --- \\
+    Eco point (external) & --- & Google Places + Overpass search & --- & --- \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\textbf{Points and badges.} Points per sack are yellow 15, green 10 and
+blue 5. The earned points are stored on the record; the trigger maintains
+the user total on every write, and the app re-reads the user afterwards
+(with a local computation only as a UI fallback). Badge levels are derived
+from the total: level $= 1 + \lfloor\text{points}/50\rfloor$, capped at
+level 11 (500+ points), with a progress ratio towards the next level.
+
+\textbf{Session.} Only the user id is persisted on the device; on startup
+the fresh user row is re-read, so points are never stale. A network failure
+during restore keeps the stored session instead of logging the user out.
+
+\textbf{Configuration and secrets.} API keys live in a local \texttt{.env}
+file that is excluded from Git; the repository ships only
+\texttt{.env.example} with variable names. If the configuration is
+missing, the app starts and shows a configuration error instead of
+crashing.
+
+\textbf{Limitations.} Authentication is custom (own \texttt{users} table)
+with passwords stored in plain text, and the Row Level Security policies
+are permissive because they cannot identify the application user without
+Supabase Auth; points are computed client-side and trusted by the trigger;
+external eco points are not persisted, so records created at them have no
+eco point name in the history. These are acceptable for a course prototype
+but would need Supabase Auth with per-user policies, password hashing and
+server-side point computation before any real deployment.
+
+\section{Tests}
+
+Testing combined automated checks, live API verification and on-device
+validation (Table~\ref{tab:tests}). Unit tests
+(\texttt{EcoGuideApp/tests/ecoGuide.test.mjs}, run with \texttt{npm test}
+using the Node test runner) cover the pure domain rules and the Flux core:
+points per colour and mixed sums, input normalisation, payload validation
+(zero sacks, missing session, above the 100-sack cap), eco point id
+normalisation, badge level boundaries (0/49/50/499/500 points), Haversine
+distance, eco point merging/deduplication/radius filtering, Dispatcher
+delivery and the EcoStore reducer across authentication, record
+create/update/delete, points update and logout. Static analysis
+(\texttt{npm run lint}, ESLint with the Expo config) is clean, and
+production bundles for Android and iOS build successfully with
+\texttt{expo export}. The external APIs were verified live from two
+locations (Granja and ISEP): both Google Places (New) and Overpass return
+results that merge and sort correctly by distance, which also exposed and
+led to fixing the Overpass user-agent rejection and the arbitrary-subset
+limit problem described earlier. Finally, the complete flow was validated
+on a real device through Expo Go: registration/login and session restore,
+GPS eco point search and map, registering, editing and deleting recycling
+records with the point total, badge progress and leaderboard updating
+accordingly.
+
+\begin{table}[H]
+  \centering\small
+  \caption{Test summary}
+  \label{tab:tests}
+  \begin{tabularx}{\textwidth}{@{}lXl@{}}
+    \toprule
+    Test & Scope & Result \\
+    \midrule
+    Unit tests & Domain rules, Dispatcher, EcoStore reducer (11 tests) & 11/11 pass \\
+    Lint & ESLint over the whole app & Clean \\
+    Bundle build & \texttt{expo export} Android and iOS & Success \\
+    Live APIs & Supabase reads; Places + Overpass from Granja and ISEP & Success \\
+    On device & Full user flow in Expo Go on a real phone & Success \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Conclusion}
+
+EcoGuide meets the ProjectReact goals: a cross-platform React Native
+application, following the Flux pattern, communicating with three REST
+APIs and exploiting full CRUD over its persistent data, demonstrated on a
+real device. The main engineering decisions -- a hand-written functional
+Flux implementation, pure domain rules isolated from I/O, repositories
+isolating the database, merging two external location APIs ranked by GPS
+distance, and a database trigger as the single source of truth for points
+-- keep the code understandable and testable, as evidenced by the unit
+tests and clean static analysis. Known limitations (custom authentication
+with plain-text passwords, permissive RLS policies, client-computed points
+and non-persisted external eco points) are documented and would be the
+first items addressed in a production evolution, together with migrating
+to Supabase Auth, persisting selected external eco points, and adding
+notifications and recycling statistics over time.
+
+\begin{thebibliography}{9}
+\bibitem{flux} Facebook, \emph{Flux -- Application Architecture for
+  Building User Interfaces}. \url{https://facebookarchive.github.io/flux/}
+\bibitem{reactnative} Meta, \emph{React Native Documentation}.
+  \url{https://reactnative.dev/docs/getting-started}
+\bibitem{expo} Expo, \emph{Expo Documentation}. \url{https://docs.expo.dev/}
+\bibitem{supabase} Supabase, \emph{Supabase Documentation}.
+  \url{https://supabase.com/docs}
+\bibitem{places} Google, \emph{Places API (New) -- Text Search}.
+  \url{https://developers.google.com/maps/documentation/places/web-service/text-search}
+\bibitem{overpass} OpenStreetMap, \emph{Overpass API}.
+  \url{https://wiki.openstreetmap.org/wiki/Overpass_API}
+\bibitem{maps} \emph{react-native-maps}.
+  \url{https://github.com/react-native-maps/react-native-maps}
+\end{thebibliography}
+
+\end{document}
